@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Шумомер</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--tx:var(--tg-theme-text-color,#111);--hint:var(--tg-theme-hint-color,#8a8f98);--card:var(--tg-theme-secondary-bg-color,#f1f2f5);--btn:var(--tg-theme-button-color,#2f80ed);--btx:var(--tg-theme-button-text-color,#fff);--c:#2fbf71}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:76px;-webkit-tap-highlight-color:transparent}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 4px}
+h1{font-size:19px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef4444;margin-right:6px}
+.on .dot{background:#2fbf71}
+main{padding:8px 14px}.tab{display:none}.tab.a{display:block}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h3{font-size:12px;color:var(--hint);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px}
+.hint{color:var(--hint);font-size:13px;margin-top:6px}
+.gauge{position:relative;width:240px;margin:10px auto 16px;transition:opacity .4s}
+.gauge svg{width:100%;display:block}.gauge circle{fill:none;stroke-width:14}
+.trk{stroke:rgba(128,128,128,.2)}.arc{stroke:var(--c);stroke-linecap:round;stroke-dasharray:528;stroke-dashoffset:528;transition:stroke-dashoffset .6s,stroke .4s}
+.gauge .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#num{font-size:56px;font-weight:700;color:var(--c);line-height:1}#lbl{color:var(--c);font-weight:600;margin-top:4px}
+.red .gauge{animation:p 1s infinite}@keyframes p{50%{transform:scale(1.03)}}
+.chips{display:flex;gap:8px;margin-bottom:12px}.chips div{flex:1;background:var(--card);border-radius:14px;padding:10px;text-align:center;font-size:12px;color:var(--hint)}
+.chips b{display:block;font-size:18px;color:var(--tx)}
+canvas{width:100%;height:120px;display:block}
+.meter{position:relative;height:14px;border-radius:7px;background:rgba(128,128,128,.2);margin:8px 0}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--c);transition:width .5s}
+.meter u{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px}
+.row{display:flex;justify-content:space-between;align-items:center;margin:6px 0}.row b{color:var(--btn)}
+input[type=range]{width:100%;accent-color:var(--btn);margin:6px 0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+button.b{flex:1;min-width:70px;border:0;border-radius:12px;padding:11px 8px;background:var(--btn);color:var(--btx);font:inherit;font-weight:600}
+button.s{background:rgba(128,128,128,.18);color:var(--tx)}
+.sw{display:flex;justify-content:space-between;align-items:center;padding:8px 0}
+.sw input{width:46px;height:26px;accent-color:var(--btn)}
+.hm{display:grid;grid-template-columns:24px repeat(24,1fr);gap:2px;font-size:10px;color:var(--hint)}
+.hm i{aspect-ratio:1;border-radius:3px;display:block}.hm .t{outline:2px solid var(--btn)}
+.wk{display:grid;grid-template-columns:24px 1fr 80px;gap:6px;align-items:center;margin:6px 0;font-size:13px}
+.wk div.bar{height:10px;border-radius:5px;background:rgba(128,128,128,.2)}.wk div.bar i{display:block;height:100%;border-radius:5px}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.15)}.kv:last-child{border:0}.kv span:first-child{color:var(--hint)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:0;color:var(--hint);font:11px inherit;padding:4px}nav b{display:block;font-size:20px;font-weight:400}nav .a{color:var(--btn)}
+#toast{position:fixed;top:12px;left:50%;transform:translate(-50%,-80px);background:#222;color:#fff;padding:8px 16px;border-radius:20px;transition:.3s;z-index:9}#toast.s{transform:translate(-50%,0)}
+.off .gauge,.off .chips{opacity:.45}
+</style></head><body>
+<header id="top"><h1>🔊 Шумомер</h1><span><i class="dot"></i><span id="conn">…</span></span></header>
+<div id="toast"></div>
+<main>
+<div id="err" class="card" hidden>⚠️ Нет связи с облаком. Проверь FB и KEY в начале скрипта.</div>
+
+<section class="tab a" id="t0">
+ <div class="gauge"><svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="84"/><circle id="arc" class="arc" cx="100" cy="100" r="84" transform="rotate(-90 100 100)"/></svg>
+ <div class="c"><div id="num">--</div><div id="lbl">Подключение…</div></div></div>
+ <div class="chips"><div><b id="pk">–</b>пик сегодня</div><div><b id="ld">–</b>было громко</div><div><b id="rm">–</b>сигнал</div></div>
+ <div class="card"><h3>Последние 4 минуты</h3><canvas id="sp"></canvas></div>
+</section>
+
+<section class="tab" id="t1">
+ <div class="card"><h3>Живой уровень</h3><div class="meter"><i id="mf"></i><u id="my" style="background:#f59e0b"></u><u id="mr" style="background:#ef4444"></u></div><div class="hint" id="mt"></div></div>
+ <div class="card"><h3>Чувствительность</h3><div class="row"><span>Реакция на звук</span><b id="lss"></b></div>
+  <input type="range" id="ss" min="1" max="100"><div class="hint">Больше — микрофон ловит и тихие звуки. Двигай и смотри на живой уровень выше.</div>
+  <div class="btns"><button class="b s" id="cal">🤫 Калибровка тишины (3 с)</button></div></div>
+ <div class="card"><h3>Пороги</h3>
+  <div class="row"><span>🟡 Небольшой шум от</span><b id="lsy"></b></div><input type="range" id="sy" min="1" max="98">
+  <div class="row"><span>🔴 Шумно от</span><b id="lsr"></b></div><input type="range" id="sr" min="2" max="100">
+  <div class="btns" id="pre"><button class="b s" data-y="25" data-r="50">📚 Библиотека</button><button class="b s" data-y="40" data-r="70">🏠 Обычно</button><button class="b s" data-y="60" data-r="85">🎉 Шумно ок</button></div></div>
+ <div class="card"><h3>Уведомления</h3>
+  <label class="sw">🔔 Уведомления о шуме<input type="checkbox" id="ta"></label>
+  <label class="sw">📰 Дневной отчёт<input type="checkbox" id="tr"></label>
+  <div class="row"><span>⏱ Пауза между уведомлениями</span><b id="lsc"></b></div><input type="range" id="sc" min="10" max="600" step="10">
+  <div class="row"><span>🤐 Тихий режим</span><b id="lmu"></b></div>
+  <div class="btns" id="mu"><button class="b s" data-m="15">15 мин</button><button class="b s" data-m="30">30 мин</button><button class="b s" data-m="60">1 ч</button><button class="b s" data-m="180">3 ч</button><button class="b s" data-m="0">Снять</button></div></div>
+</section>
+
+<section class="tab" id="t2">
+ <div class="card"><h3>Карта недели (по часам)</h3><div class="hm" id="hm"></div><div class="hint" id="hd">Нажми на клетку</div></div>
+ <div class="card"><h3>Средний шум по дням</h3><div id="wk"></div></div>
+ <div class="card"><h3>🏆 Рекорды</h3><div id="rec"></div></div>
+</section>
+
+<section class="tab" id="t3"><div class="card"><h3>Устройство</h3><div id="dev"></div></div>
+ <div class="card"><h3>Как это работает</h3><div class="hint">ESP32 каждые ~2,5 с шлёт уровень в облако, а приложение читает его оттуда и пишет туда настройки. Плата подхватывает их сама, перезагружать не нужно. Те же настройки работают из бота командами.</div></div></section>
+</main>
+<nav><button class="a" data-t="0"><b>🎚</b>Сейчас</button><button data-t="1"><b>⚙️</b>Настройки</button><button data-t="2"><b>📊</b>Статистика</button><button data-t="3"><b>🛠</b>Плата</button></nav>
+
+<script>
+const FB="https://YOUR-PROJECT-default-rtdb.europe-west1.firebasedatabase.app",KEY="CHANGE_ME_LONG_RANDOM",OWNER_ID=0; // OWNER_ID: твой Telegram ID (0 = не проверять)
+const tg=window.Telegram&&Telegram.WebApp||{ready(){},expand(){},initDataUnsafe:{}};tg.ready();tg.expand();
+const $=id=>document.getElementById(id),cl=(v,a,b)=>Math.min(b,Math.max(a,v));
+if(OWNER_ID&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id!==OWNER_ID)document.body.innerHTML='<h1 style="padding:40px;text-align:center">🔒 Нет доступа</h1>';
+const DAYS=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],COL=['#2fbf71','#f59e0b','#ef4444'],TXT=['Тихо','Небольшой шум','Шумно!'];
+let live=null,cfg={y:40,r:70,mx:800,al:true,rp:true,cd:60},stats=null,hist=[],lastUp=-1,lastChg=0,edit=0,tm,vc=0,prev=0,t0=0;
+const U=p=>`${FB}/n/${KEY}${p}.json`,get=async p=>(await fetch(U(p),{cache:'no-store'})).json();
+const sens2mx=s=>Math.round(2000*Math.pow(.025,s/100)),mx2sens=m=>Math.round(cl(100*Math.log(2000/m)/Math.log(40),0,100));
+const st=l=>l>=cfg.r?2:l>=cfg.y?1:0,nv=()=>vc=Math.max(vc+1,Date.now()/1000|0);
+const hap=t=>{try{tg.HapticFeedback[t[0]](t[1])}catch(e){}};
+function toast(t){const e=$('toast');e.textContent=t;e.className='s';setTimeout(()=>e.className='',1600)}
+
+async function poll(full){
+ try{const d=full?await get(''):{live:await get('/live')};
+  $('err').hidden=true;if(!d)return;
+  if(d.live){live=d.live;if(live.up!==lastUp){lastUp=live.up;lastChg=Date.now();hist.push(live.lvl);if(hist.length>120)hist.shift()}}
+  if(full){if(d.cfg&&Date.now()-edit>4000){cfg={...cfg,...d.cfg};fill()}if(d.stats){stats=d.stats;drawStats()}}
+  render()}catch(e){$('err').hidden=false}
+}
+function render(){
+ const on=Date.now()-lastChg<12000;document.body.className=on?'':'off';$('top').className=on?'on':'';$('conn').textContent=on?'онлайн':'офлайн';
+ if(!live)return;const l=live.lvl,s=st(l);
+ document.body.style.setProperty('--c',COL[s]);document.body.classList.toggle('red',s==2&&on);
+ $('arc').style.strokeDashoffset=528*(1-l/100);$('num').textContent=Math.round(l)+'%';$('lbl').textContent=on?TXT[s]:'Нет связи с платой';
+ $('pk').textContent=Math.round(live.pk)+'%';$('ld').textContent=Math.floor(live.loud/60)+' мин '+live.loud%60+' с';$('rm').textContent=Math.round(live.rms);
+ $('mf').style.width=l+'%';$('mt').textContent=`Сейчас ${l.toFixed(0)}% · сигнал ${Math.round(live.rms)} (тишина ${live.fl})`;
+ $('lmu').textContent=live.mute>0?`ещё ${live.mute} мин`:'выключен';
+ if(on&&s==2&&prev!=2)hap(['notificationOccurred','warning']);prev=s;
+ spark();dev()}
+function spark(){
+ const c=$('sp'),w=c.clientWidth,h=120,k=devicePixelRatio||1;if(!w)return;c.width=w*k;c.height=h*k;const x=c.getContext('2d');x.scale(k,k);
+ const Y=v=>h-4-(h-8)*v/100;
+ [[cfg.y,COL[1]],[cfg.r,COL[2]]].forEach(([v,col])=>{x.strokeStyle=col;x.setLineDash([4,4]);x.globalAlpha=.7;x.beginPath();x.moveTo(0,Y(v));x.lineTo(w,Y(v));x.stroke()});
+ x.setLineDash([]);x.globalAlpha=1;if(hist.length<2)return;
+ const dx=w/119,o=120-hist.length,col=COL[st(hist[hist.length-1])];
+ x.beginPath();hist.forEach((v,i)=>x[i?'lineTo':'moveTo']((o+i)*dx,Y(v)));x.strokeStyle=col;x.lineWidth=2.5;x.lineJoin='round';x.stroke();
+ x.lineTo(w,h);x.lineTo(o*dx,h);x.fillStyle=col;x.globalAlpha=.15;x.fill()}
+
+function fill(){
+ $('ss').value=mx2sens(cfg.mx);$('sy').value=cfg.y;$('sr').value=cfg.r;$('sc').value=cfg.cd;$('ta').checked=cfg.al;$('tr').checked=cfg.rp;
+ $('lss').textContent=mx2sens(cfg.mx)+'%';$('lsy').textContent=Math.round(cfg.y)+'%';$('lsr').textContent=Math.round(cfg.r)+'%';$('lsc').textContent=cfg.cd+' с';
+ $('my').style.left=cfg.y+'%';$('mr').style.left=cfg.r+'%'}
+async function save(extra){
+ const b={y:cfg.y,r:cfg.r,mx:cfg.mx,al:cfg.al,rp:cfg.rp,cd:cfg.cd,v:nv(),...extra};
+ try{await fetch(U('/cfg'),{method:'PATCH',body:JSON.stringify(b)});toast('Сохранено ✓');hap(['selectionChanged'])}catch(e){toast('Ошибка связи')}}
+function touch(){edit=Date.now();fill();clearTimeout(tm);tm=setTimeout(()=>save(),500)}
+['ss','sy','sr','sc'].forEach(id=>$(id).oninput=()=>{
+ let y=+$('sy').value,r=+$('sr').value;
+ if(id=='sy'&&y>=r)r=Math.min(100,y+1);if(id=='sr'&&r<=y)y=Math.max(1,r-1);
+ cfg.y=y;cfg.r=r;cfg.mx=sens2mx(+$('ss').value);cfg.cd=+$('sc').value;touch()});
+$('ta').onchange=e=>{cfg.al=e.target.checked;touch()};$('tr').onchange=e=>{cfg.rp=e.target.checked;touch()};
+$('pre').onclick=e=>{const d=e.target.dataset;if(d.y){cfg.y=+d.y;cfg.r=+d.r;touch()}};
+$('mu').onclick=e=>{const m=e.target.dataset.m;if(m!=null){edit=Date.now();save({mm:+m,mid:nv()});if(live)live.mute=+m}};
+$('cal').onclick=()=>{if(confirm('Помолчи 3 секунды. Начать калибровку?')){edit=Date.now();save({cal:nv()});toast('Калибровка… помолчи 3 с')}};
+
+function drawStats(){
+ if(!stats)return;const A=stats.a,P=stats.p,td=stats.d;
+ const heat=v=>v<0?'rgba(128,128,128,.15)':v>=cfg.r?'#ef4444':v>=cfg.y?'#f59e0b':v>=cfg.y/2?'#a3d977':'#2fbf71';
+ let h='<span></span>'+[...Array(24).keys()].map(i=>`<span>${i%6?'':i}</span>`).join('');
+ for(let d=0;d<7;d++){h+=`<span>${DAYS[d]}</span>`;for(let i=0;i<24;i++){const v=A[d*24+i];h+=`<i data-i="${d*24+i}" class="${d==td&&i==new Date().getHours()?'t':''}" style="background:${heat(v/10)}"></i>`}}
+ $('hm').innerHTML=h;
+ let w='',rec=[],dv=[],hv=Array.from({length:24},()=>[]),pk=[-1,0];
+ for(let d=0;d<7;d++){const a=A.slice(d*24,d*24+24).filter(v=>v>=0),m=Math.max(0,...P.slice(d*24,d*24+24));
+  const av=a.length?a.reduce((x,y)=>x+y)/a.length/10:-1;dv.push(av);
+  w+=`<div class="wk"><b>${DAYS[d]}</b><div class="bar"><i style="width:${Math.max(av,0)}%;background:${COL[st(av)]}"></i></div><span>${av<0?'—':Math.round(av)+'% · пик '+m}</span></div>`;
+  for(let i=0;i<24;i++){if(A[d*24+i]>=0)hv[i].push(A[d*24+i]/10);if(P[d*24+i]>pk[0])pk=[P[d*24+i],d*24+i]}}
+ $('wk').innerHTML=w;
+ const ok=dv.map((v,i)=>[v,i]).filter(x=>x[0]>=0).sort((a,b)=>a[0]-b[0]);if(!ok.length){$('rec').textContent='Данных пока мало';return}
+ const hr=hv.map((a,i)=>[a.length?a.reduce((x,y)=>x+y)/a.length:-1,i]).filter(x=>x[0]>=0).sort((a,b)=>a[0]-b[0]),z=n=>String(n).padStart(2,'0');
+ const kv=(a,b)=>`<div class="kv"><span>${a}</span><span>${b}</span></div>`,f=x=>Math.round(x[0])+'%';
+ $('rec').innerHTML=kv('🤫 Самый тихий день',DAYS[ok[0][1]]+' · '+f(ok[0]))+kv('📢 Самый шумный день',DAYS[ok.at(-1)[1]]+' · '+f(ok.at(-1)))
+  +kv('🕐 Самый тихий час',z(hr[0][1])+':00 · '+f(hr[0]))+kv('🕑 Самый шумный час',z(hr.at(-1)[1])+':00 · '+f(hr.at(-1)))
+  +kv('💥 Пик недели',pk[0]+'% · '+DAYS[pk[1]/24|0]+' '+z(pk[1]%24)+':00')}
+$('hm').onclick=e=>{const i=e.target.dataset.i;if(i==null||!stats)return;const v=stats.a[i];
+ $('hd').textContent=`${DAYS[i/24|0]} ${String(i%24).padStart(2,'0')}:00 — `+(v<0?'нет данных':`среднее ${Math.round(v/10)}%, пик ${stats.p[i]}%`);hap(['selectionChanged'])};
+
+function dev(){if(!live)return;const r=live.rssi,u=live.up,kv=(a,b)=>`<div class="kv"><span>${a}</span><span>${b}</span></div>`;
+ $('dev').innerHTML=kv('Wi‑Fi',r+' dBm · '+(r>-60?'отлично':r>-75?'хорошо':'слабый'))+kv('Аптайм',(u/3600|0)+' ч '+(u%3600/60|0)+' мин')
+ +kv('Часы DS3231',live.rtc?'найдены':'не найдены')+kv('Уровень тишины',live.fl)+kv('Сырой сигнал',live.rms)
+ +kv('Чувствительность',mx2sens(cfg.mx)+'% (масштаб '+cfg.mx+')')+kv('Тихий режим',live.mute>0?live.mute+' мин':'выключен')}
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('a'));b.classList.add('a');$('t'+b.dataset.t).classList.add('a');hap(['selectionChanged']);spark()};
+fill();poll(true);setInterval(()=>poll(false),2000);setInterval(()=>poll(true),15000);setInterval(render,1000);
+</script></body></html>
