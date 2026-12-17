@@ -134,7 +134,7 @@ function fill(){
 async function save(extra){
  if(!ADMIN)return;
  const b={y:cfg.y,r:cfg.r,mx:cfg.mx,al:cfg.al,rp:cfg.rp,cd:cfg.cd,v:nv(),...extra};
- try{await const r=await fetch(`${FB}/c/${AK}/cfg.json`,{method:'PATCH',body:JSON.stringify(b)});if(!r.ok)throw 0;toast('Сохранено ✓');hap(['selectionChanged'])}catch(e){toast('Ошибка связи')}}
+ try{const r=await fetch(`${FB}/c/${AK}/cfg.json`,{method:'PATCH',body:JSON.stringify(b)});if(!r.ok)throw 0;toast('Сохранено ✓');hap(['selectionChanged'])}catch(e){toast('Ошибка связи')}}
 function touch(){edit=Date.now();fill();clearTimeout(tm);tm=setTimeout(()=>save(),500)}
 ['ss','sy','sr','sc'].forEach(id=>$(id).oninput=()=>{
  let y=+$('sy').value,r=+$('sr').value;
