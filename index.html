@@ -41,12 +41,13 @@ button.s{background:rgba(128,128,128,.18);color:var(--tx)}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
 nav button{flex:1;background:none;border:0;color:var(--hint);font:11px inherit;padding:4px}nav b{display:block;font-size:20px;font-weight:400}nav .a{color:var(--btn)}
 #toast{position:fixed;top:12px;left:50%;transform:translate(-50%,-80px);background:#222;color:#fff;padding:8px 16px;border-radius:20px;transition:.3s;z-index:9}#toast.s{transform:translate(-50%,0)}
+input:disabled,button:disabled{opacity:.5}
 .off .gauge,.off .chips{opacity:.45}
 </style></head><body>
 <header id="top"><h1>🔊 Шумомер</h1><span><i class="dot"></i><span id="conn">…</span></span></header>
 <div id="toast"></div>
 <main>
-<div id="err" class="card" hidden>⚠️ Нет связи с облаком. Проверь FB и KEY в начале скрипта.</div>
+<div id="err" class="card" hidden>⚠️ Нет связи с облаком. Проверь адрес FB в скрипте и открывай приложение кнопкой из бота.</div>
 
 <section class="tab a" id="t0">
  <div class="gauge"><svg viewBox="0 0 200 200"><circle class="trk" cx="100" cy="100" r="84"/><circle id="arc" class="arc" cx="100" cy="100" r="84" transform="rotate(-90 100 100)"/></svg>
@@ -56,6 +57,7 @@ nav button{flex:1;background:none;border:0;color:var(--hint);font:11px inherit;p
 </section>
 
 <section class="tab" id="t1">
+ <div id="vm" class="card" hidden>👀 Режим просмотра: настройки может менять только владелец.</div>
  <div class="card"><h3>Живой уровень</h3><div class="meter"><i id="mf"></i><u id="my" style="background:#f59e0b"></u><u id="mr" style="background:#ef4444"></u></div><div class="hint" id="mt"></div></div>
  <div class="card"><h3>Чувствительность</h3><div class="row"><span>Реакция на звук</span><b id="lss"></b></div>
   <input type="range" id="ss" min="1" max="100"><div class="hint">Больше — микрофон ловит и тихие звуки. Двигай и смотри на живой уровень выше.</div>
@@ -84,10 +86,13 @@ nav button{flex:1;background:none;border:0;color:var(--hint);font:11px inherit;p
 <nav><button class="a" data-t="0"><b>🎚</b>Сейчас</button><button data-t="1"><b>⚙️</b>Настройки</button><button data-t="2"><b>📊</b>Статистика</button><button data-t="3"><b>🛠</b>Плата</button></nav>
 
 <script>
-const FB="https://noise-meter-6f83f-default-rtdb.firebaseio.com/",KEY="rgilyugh80rtyh657678ghjk6rawrt890",OWNER_ID=1143490861; // OWNER_ID: твой Telegram ID (0 = не проверять)
+const FB="https://noise-meter-6f83f-default-rtdb.firebaseio.com/";
+// ключи приходят из кнопки бота (?r=просмотр&k=управление) и в коде страницы не хранятся
+const Q=new URLSearchParams(location.search),ls=(k,v)=>{try{if(v){localStorage.setItem(k,v);return v}return localStorage.getItem(k)}catch(e){return v}};
+const KEY=ls('r',Q.get('r')),AK=ls('k',Q.get('k')),ADMIN=!!AK;
 const tg=window.Telegram&&Telegram.WebApp||{ready(){},expand(){},initDataUnsafe:{}};tg.ready();tg.expand();
 const $=id=>document.getElementById(id),cl=(v,a,b)=>Math.min(b,Math.max(a,v));
-if(OWNER_ID&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id!==OWNER_ID)document.body.innerHTML='<h1 style="padding:40px;text-align:center">🔒 Нет доступа</h1>';
+if(!KEY)document.body.innerHTML='<h1 style="padding:40px;text-align:center">🔒 Откройте приложение кнопкой из бота (/app)</h1>';
 const DAYS=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],COL=['#2fbf71','#f59e0b','#ef4444'],TXT=['Тихо','Небольшой шум','Шумно!'];
 let live=null,cfg={y:40,r:70,mx:800,al:true,rp:true,cd:60},stats=null,hist=[],lastUp=-1,lastChg=0,edit=0,tm,vc=0,prev=0,t0=0;
 const U=p=>`${FB}/n/${KEY}${p}.json`,get=async p=>(await fetch(U(p),{cache:'no-store'})).json();
@@ -98,7 +103,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.className='s';setTimeout(
 
 async function poll(full){
  try{const d=full?await get(''):{live:await get('/live')};
-  $('err').hidden=true;if(!d)return;
+  if(d&&d.error)throw 0;$('err').hidden=true;if(!d)return;
   if(d.live){live=d.live;if(live.up!==lastUp){lastUp=live.up;lastChg=Date.now();hist.push(live.lvl);if(hist.length>120)hist.shift()}}
   if(full){if(d.cfg&&Date.now()-edit>4000){cfg={...cfg,...d.cfg};fill()}if(d.stats){stats=d.stats;drawStats()}}
   render()}catch(e){$('err').hidden=false}
@@ -127,8 +132,9 @@ function fill(){
  $('lss').textContent=mx2sens(cfg.mx)+'%';$('lsy').textContent=Math.round(cfg.y)+'%';$('lsr').textContent=Math.round(cfg.r)+'%';$('lsc').textContent=cfg.cd+' с';
  $('my').style.left=cfg.y+'%';$('mr').style.left=cfg.r+'%'}
 async function save(extra){
+ if(!ADMIN)return;
  const b={y:cfg.y,r:cfg.r,mx:cfg.mx,al:cfg.al,rp:cfg.rp,cd:cfg.cd,v:nv(),...extra};
- try{await fetch(U('/cfg'),{method:'PATCH',body:JSON.stringify(b)});toast('Сохранено ✓');hap(['selectionChanged'])}catch(e){toast('Ошибка связи')}}
+ try{await const r=await fetch(`${FB}/c/${AK}/cfg.json`,{method:'PATCH',body:JSON.stringify(b)});if(!r.ok)throw 0;toast('Сохранено ✓');hap(['selectionChanged'])}catch(e){toast('Ошибка связи')}}
 function touch(){edit=Date.now();fill();clearTimeout(tm);tm=setTimeout(()=>save(),500)}
 ['ss','sy','sr','sc'].forEach(id=>$(id).oninput=()=>{
  let y=+$('sy').value,r=+$('sr').value;
@@ -166,5 +172,6 @@ function dev(){if(!live)return;const r=live.rssi,u=live.up,kv=(a,b)=>`<div class
  +kv('Чувствительность',mx2sens(cfg.mx)+'% (масштаб '+cfg.mx+')')+kv('Тихий режим',live.mute>0?live.mute+' мин':'выключен')}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('a'));b.classList.add('a');$('t'+b.dataset.t).classList.add('a');hap(['selectionChanged']);spark()};
+if(!ADMIN){document.querySelectorAll("#t1 input,#t1 button").forEach(e=>e.disabled=true);$("vm").hidden=false}
 fill();poll(true);setInterval(()=>poll(false),2000);setInterval(()=>poll(true),15000);setInterval(render,1000);
 </script></body></html>
