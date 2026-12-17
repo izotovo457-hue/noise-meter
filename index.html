@@ -86,7 +86,7 @@ input:disabled,button:disabled{opacity:.5}
 <nav><button class="a" data-t="0"><b>🎚</b>Сейчас</button><button data-t="1"><b>⚙️</b>Настройки</button><button data-t="2"><b>📊</b>Статистика</button><button data-t="3"><b>🛠</b>Плата</button></nav>
 
 <script>
-const FB="https://noise-meter-6f83f-default-rtdb.firebaseio.com";
+const FB="https://console.firebase.google.com/project/noise-meter-6f83f/database/noise-meter-6f83f-default-rtdb/data/~2F";
 // ключи приходят из кнопки бота (?r=просмотр&k=управление) и в коде страницы не хранятся
 const Q=new URLSearchParams(location.search),ls=(k,v)=>{try{if(v){localStorage.setItem(k,v);return v}return localStorage.getItem(k)}catch(e){return v}};
 const KEY=ls('r',Q.get('r')),AK=ls('k',Q.get('k')),ADMIN=!!AK;
